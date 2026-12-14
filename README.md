@@ -1,53 +1,16 @@
-# ⚡ CHROMAVORE
+# Chromavore
 
-> **Devour the Light. Outrun the Shadows.**  
-> Jeu d'arcade rétro-néon ultra-nerveux, moderne et addictif inspiré de Pac-Man.
+[Jouer sur GitHub Pages](https://flatoupix.github.io/chromavore/) · [Vérification de la version 5.12.1](scripts/reports/verification-5.12.1.md)
 
-[![Jouer en ligne](https://img.shields.io/badge/🎮%20JOUER%20EN%20LIGNE-GitHub%20Pages-00ffcc?style=for-the-badge)](https://flatoupix.github.io/chromavore/)
-[![Architecture](https://img.shields.io/badge/Stack-Vite%20%2B%20TypeScript-646cff?style=for-the-badge&logo=vite)](https://vitejs.dev/)
-[![Version](https://img.shields.io/badge/Release-5.12.1-ff007f?style=for-the-badge)](https://github.com/Flatoupix/chromavore)
+Dans ce labyrinthe d’arcade, faut-il poursuivre une série ou changer de trajectoire pour préparer un sort ? Le mode Chromavore privilégie la survie. Chromamancer ajoute la gestion du mana. Les notes de version détaillent les changements de règles et d’interface.
 
-👉 **Accès direct au jeu :** **[https://flatoupix.github.io/chromavore/](https://flatoupix.github.io/chromavore/)**
+## Une première partie en local
 
----
+Avec Node.js et npm, exécutez `npm ci`, puis `npm run dev`. Testez une partie au clavier avant d’examiner l’architecture TypeScript et Vite ci-dessous. `npm test` cible les records personnels et la découverte des capacités. `npm run build` vérifie le typage et génère la version statique.
 
-## v5.12.1 — God Mode pellets and matching spell cards
+## Conception et réalisation
 
-The main resource gauge now tracks combo pellets towards God Mode: 120 on the compact arena and 210 on the wide arena. During God Mode it shows the remaining invincibility time. Singularity keeps its separate gauge; Chrono is reduced to a small Shift readout.
-
-Double-Shift spell entry uses the gameplay HUD's panels, icons, colours and short spell names, with sequence hints and real cooldown/mana states. Stage numbers are centered using their actual bitmap width.
-
-See the [verification report](scripts/reports/verification-5.12.1.md) for results.
-
-## v5.12.0 — Arcade HUD
-
-The approved neon HUD is now in the game: bitmap score, stage badge, kill streak, lives and a segmented Singularity gauge above the arena. Below it, spell tiles show availability and cooldowns alongside Chrono, Dash and progression towards the next unlock.
-
-The compact 21×22 and wide 39×22 arenas retain square cells. Chromavore shows two spells without mana; Chromamancer shows five spells with mana costs and an account XP footer. Desktop 4:3 and 16:9 screens, mobile layouts, pause, bonus and boss displays were checked.
-
-See the [verification report](scripts/reports/verification-5.12.0.md) for results.
-
-## v5.7.0 — Fewer discovery interruptions and shared spell controls
-
-Discovery pop-ups appear only for the first encounter with a skill family, shared between Chromavore and Chromamancer. Variants and higher ranks remain available for manual review. Existing discovery history is preserved.
-
-Open **Instructions → Discovery Cards** (D or gamepad X) to browse unlocked cards, including upgrades. Both modes use **double-tap Shift**, hold the second press, enter four directions and release to cast. Chromavore offers EMP and Nitro without mana; Chromamancer offers five spells with mana costs. Ordinary movement no longer casts spells.
-
-See the [verification report](scripts/reports/verification-5.7.0.md) for coverage and results.
-
-## v5.6.2 — Singularity test progression
-
-Press **F3** during gameplay to add 50 to your kill streak. At ×200, the normal Singularity introduction and destruction wave begin. This starts a test run, which is excluded from personal records and leaderboard submissions. Holding F3 or pressing it again while Singularity is active has no effect.
-
-See the [verification report](scripts/reports/verification-5.6.2.md) for the browser checks and regression results.
-
-## v5.6.1 — Direct Singularity shortcut
-
-Press **F3** during gameplay to activate ×64 Singularity immediately for 30 seconds. This starts a test run, which is excluded from personal records and leaderboard submissions. Holding F3 or pressing it again while Singularity is active does not reset or cancel the effect.
-
-## v5.6.0 — Discoveries and personal records
-
-Mode-specific personal records, animated discovery cards, Arsenal replays, and English player-facing copy. See the [verification report](scripts/reports/verification-5.6.0.md) for coverage and reproduction steps. Run `npm test` for the isolated regression checks.
+Pierre Nowak a conçu le jeu, proposé les mécaniques et piloté les itérations. Antigravity et Gemini Flash ont produit tout le code. Pierre n’a écrit aucune ligne de code. Les ressources visuelles ont été générées avec Nano Banana.
 
 ## 🏗️ Architecture Moderne (Vite + TypeScript)
 
@@ -137,7 +100,7 @@ chromavore/
    ```
 2. Installez les dépendances :
    ```bash
-   npm install
+   npm ci
    ```
 3. Lancez le serveur de développement avec rechargement à chaud :
    ```bash
@@ -204,6 +167,46 @@ Configuration initiale :
 Ce workflow ne change ni la couverture, ni la description, ni la visibilité
 du projet : un brouillon reste un brouillon. Si la description mentionne une
 version précise, ce texte doit être actualisé séparément.
+
+## Historique des versions
+
+### v5.12.1 — God Mode pellets and matching spell cards
+
+The main resource gauge now tracks combo pellets towards God Mode: 120 on the compact arena and 210 on the wide arena. During God Mode it shows the remaining invincibility time. Singularity keeps its separate gauge; Chrono is reduced to a small Shift readout.
+
+Double-Shift spell entry uses the gameplay HUD's panels, icons, colours and short spell names, with sequence hints and real cooldown/mana states. Stage numbers are centered using their actual bitmap width.
+
+See the [verification report](scripts/reports/verification-5.12.1.md) for results.
+
+### v5.12.0 — Arcade HUD
+
+The approved neon HUD is now in the game: bitmap score, stage badge, kill streak, lives and a segmented Singularity gauge above the arena. Below it, spell tiles show availability and cooldowns alongside Chrono, Dash and progression towards the next unlock.
+
+The compact 21×22 and wide 39×22 arenas retain square cells. Chromavore shows two spells without mana; Chromamancer shows five spells with mana costs and an account XP footer. Desktop 4:3 and 16:9 screens, mobile layouts, pause, bonus and boss displays were checked.
+
+See the [verification report](scripts/reports/verification-5.12.0.md) for results.
+
+### v5.7.0 — Fewer discovery interruptions and shared spell controls
+
+Discovery pop-ups appear only for the first encounter with a skill family, shared between Chromavore and Chromamancer. Variants and higher ranks remain available for manual review. Existing discovery history is preserved.
+
+Open **Instructions → Discovery Cards** (D or gamepad X) to browse unlocked cards, including upgrades. Both modes use **double-tap Shift**, hold the second press, enter four directions and release to cast. Chromavore offers EMP and Nitro without mana; Chromamancer offers five spells with mana costs. Ordinary movement no longer casts spells.
+
+See the [verification report](scripts/reports/verification-5.7.0.md) for coverage and results.
+
+### v5.6.2 — Singularity test progression
+
+Press **F3** during gameplay to add 50 to your kill streak. At ×200, the normal Singularity introduction and destruction wave begin. This starts a test run, which is excluded from personal records and leaderboard submissions. Holding F3 or pressing it again while Singularity is active has no effect.
+
+See the [verification report](scripts/reports/verification-5.6.2.md) for the browser checks and regression results.
+
+### v5.6.1 — Direct Singularity shortcut
+
+Press **F3** during gameplay to activate ×64 Singularity immediately for 30 seconds. This starts a test run, which is excluded from personal records and leaderboard submissions. Holding F3 or pressing it again while Singularity is active does not reset or cancel the effect.
+
+### v5.6.0 — Discoveries and personal records
+
+Mode-specific personal records, animated discovery cards, Arsenal replays, and English player-facing copy. See the [verification report](scripts/reports/verification-5.6.0.md) for coverage and reproduction steps. Run `npm test` for the isolated regression checks.
 
 ## 📄 Licence
 Projet sous licence MIT.
