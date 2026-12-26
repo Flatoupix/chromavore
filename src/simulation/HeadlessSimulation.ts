@@ -1,4 +1,5 @@
-import { CM, COMBO_DECAY, COMBO_DECAY_WIDE, E_SPEED, GOD_MODE_DURATION, HALF, HIT_DIST, KILL_STREAK_DECAY_WINDOW, MADNESS_UNLOCK_KILLS, NM_DIST, P_MADNESS_BASE_SPEED, P_SPEED, SINGULARITY_DURATION, SINGULARITY_TRIGGER_STREAK, T, getComboTier } from '../config/constants';
+import { dotXp, ghostArenaSpeed, ghostBaseSpeed, killScore, PELLET_XP, playerBaseSpeed, streakBonusScore, xpRequiredForLevel } from '../config/balance';
+import { CM, DASH_MADNESS_CD, COMBO_DECAY, COMBO_DECAY_WIDE, GOD_MODE_DURATION, HALF, HIT_DIST, KILL_STREAK_DECAY_WINDOW, MADNESS_UNLOCK_KILLS, NM_DIST, SINGULARITY_DURATION, SINGULARITY_TRIGGER_STREAK, T, getComboTier } from '../config/constants';
 import { MADNESS_LEVELS_16_9, MADNESS_LEVELS_4_3, MazeManager } from '../levels/levels';
 import { chooseBotAction, type BotDirection, type BotGhost, type BotStrategy } from './BotController';
 import { SKILL_NODES } from '../config/skillTree';
@@ -39,6 +40,7 @@ export interface HeadlessRunMetrics {
   dotsCollected: number;
   ghostsKilled: number;
   mazesCleared: number;
+  score: number;
   xpEarned: number;
   deaths: number;
   ghostsSpawned: number;
@@ -79,6 +81,8 @@ export interface HeadlessCampaignMetrics {
   totalCampaignXp: number;
   totalCampaignSeconds: number;
   campaignXpPerMinute: number;
+  medianRunScore: number;
+  p90RunScore: number;
   averageRunKills: number;
   averageMazesCleared: number;
   averageRunDeaths: number;
@@ -251,6 +255,7 @@ export function runHeadlessGame(options: HeadlessRunOptions): HeadlessRunMetrics
   let invulnerability = 2.0;
   let playerMove = { fromX: player.x, fromY: player.y, x: player.x, y: player.y, progress: 1, dx: 0, dy: 0 };
   let kills = 0;
+  let score = 0;
   let skillPoints = options.profile?.skillPoints ?? 0;
   const skillRanks: Record<string, number> = { ...(options.profile?.skillUpgrades ?? {}) };
   const skillPolicy = options.skillPolicy ?? 'none';
@@ -266,11 +271,11 @@ export function runHeadlessGame(options: HeadlessRunOptions): HeadlessRunMetrics
   dashCharges = 1 + (skillRanks.multi_dash ?? 0);
   const ghosts: SimGhost[] = [];
   const fixedDt = 1 / 30;
-  const basePlayerSpeed = widescreen ? P_MADNESS_BASE_SPEED + 4.3 : P_SPEED;
   const maxSeconds = options.maxSeconds ?? 300;
   const playerSpeed = () => {
     const nitroBonus = (skillRanks.hyper_nitro ?? 0) * 0.08;
-    return basePlayerSpeed * (1 + loopCount * 0.1) * (1 + nitroBonus);
+    const comboBonus = comboMultiplier > 1 ? Math.min(0.18, Math.log2(comboMultiplier) * 0.036) : 0;
+    return playerBaseSpeed(widescreen, careerGhosts) * (1 + loopCount * 0.1) * (1 + nitroBonus) * (1 + comboBonus);
   };
 
   const getNodePriorities = (policy: SimulatedSkillPolicy, count: number): string[] => {
@@ -321,11 +326,11 @@ export function runHeadlessGame(options: HeadlessRunOptions): HeadlessRunMetrics
   };
   const awardXp = (baseAmount: number) => {
     if (level >= 100) return;
-    const amount = Math.round(baseAmount * xpGainMultiplier * (levelUpsThisLife > 0 ? 2 : 1));
+    const amount = Math.round(baseAmount * xpGainMultiplier * (levelUpsThisLife > 0 ? 2 : 1) * (1 + (skillRanks.super_frequency ?? 0) * 0.15));
     xp += amount;
     currentLevelXp += amount;
-    while (level < 100 && currentLevelXp >= Math.floor(420 * Math.pow(level, 1.48) * xpCurveMultiplier)) {
-      currentLevelXp -= Math.floor(420 * Math.pow(level, 1.48) * xpCurveMultiplier);
+    while (level < 100 && currentLevelXp >= Math.floor(xpRequiredForLevel(level) * xpCurveMultiplier)) {
+      currentLevelXp -= Math.floor(xpRequiredForLevel(level) * xpCurveMultiplier);
       level++;
       levelUpsThisLife++;
       skillPoints++;
@@ -349,10 +354,12 @@ export function runHeadlessGame(options: HeadlessRunOptions): HeadlessRunMetrics
         }
       }
       comboCount += 4;
-      awardXp(15);
+      awardXp(PELLET_XP);
+      score += 50 * comboMultiplier;
     } else {
       comboCount++;
-      awardXp(2);
+      awardXp(dotXp(comboMultiplier));
+      score += 10 * comboMultiplier;
     }
     if (comboMultiplier < 64) {
       comboMultiplier = CM[getComboTier(comboCount, maze.cols > 21)];
@@ -363,7 +370,7 @@ export function runHeadlessGame(options: HeadlessRunOptions): HeadlessRunMetrics
   const checkMagneticPull = () => {
     const magRank = skillRanks.magnetic_core ?? 0;
     if (magRank <= 0) return;
-    const magRadius = 1.5 + (magRank - 1) * 1.0;
+    const magRadius = 1.8 + (magRank - 1) * 1.2;
     const range = Math.ceil(magRadius);
     for (let dy = -range; dy <= range; dy++) {
       for (let dx = -range; dx <= range; dx++) {
@@ -395,15 +402,17 @@ export function runHeadlessGame(options: HeadlessRunOptions): HeadlessRunMetrics
         singularityTriggered = true;
         singularityIntroTimer = 5;
         comboMultiplier = 64;
-        comboTimer = SINGULARITY_DURATION + (skillRanks.singularity_mastery ?? 0) * 2;
+        comboTimer = SINGULARITY_DURATION + ((skillRanks.singularity_mastery ?? 0) >= 3 ? 5 : 0);
       }
     }
-    const pelletScoreMult = (skillRanks.pellet_resonance ?? 0) >= 4 ? 1.25 : 1.0;
+    const pelletScoreMult = (skillRanks.pellet_resonance ?? 0) >= 4 ? 1 + ((skillRanks.pellet_resonance ?? 0) - 3) * 0.25 : 1.0;
+    score += Math.round(killScore(killStreak) * pelletScoreMult);
+    if (countForStreak && killStreak % 10 === 0) score += streakBonusScore(killStreak);
     awardXp(Math.round((30 + 10 * Math.min(ghostXpComboCap, Math.max(1, comboMultiplier))) * pelletScoreMult));
   };
   const spawnGhost = (point: { x: number; y: number }, threatIndex: number) => {
     const type = (['stalker', 'rusher', 'orbiter', 'phaser'] as const)[Math.floor(random() * 4)];
-    const speed = (E_SPEED + Math.min(2.5, kills * 0.015)) * (type === 'rusher' ? 1.3 : type === 'orbiter' ? 1.1 : 1);
+    const speed = ghostBaseSpeed(type, kills) * ghostArenaSpeed(widescreen);
     const dx = threatIndex % 2 === 0 ? 1 : -1;
     ghosts.push({ ...point, dangerous: true, fromX: point.x, fromY: point.y, progress: 1, dx, dy: 0, speed, type, frightened: false, nearMiss: false });
     ghostsSpawned++;
@@ -433,6 +442,7 @@ export function runHeadlessGame(options: HeadlessRunOptions): HeadlessRunMetrics
     mazeIndex = (mazeIndex + 1) % mazeList.length;
     if (previousIndex === mazeList.length - 1) loopCount++;
     awardXp(400);
+    score += 2000 + (mazesCleared - 1) * 500;
     maze.build(mazeIndex, widescreen);
     dots = maze.dotMap.map(row => row.slice());
     baseWalkable = maze.map.map((row, y) => row.map((_, x) => maze.isWalkable(x, y, false)));
@@ -505,7 +515,7 @@ export function runHeadlessGame(options: HeadlessRunOptions): HeadlessRunMetrics
     dashChargeCooldown = Math.max(0, dashChargeCooldown - fixedDt);
     if (dashCharges < maxDashCharges && dashChargeCooldown <= 0) {
       dashCharges++;
-      const rechargeTime = 2.0 * Math.max(0.35, 1 - (skillRanks.dash_reflex ?? 0) * 0.12);
+      const rechargeTime = Math.max(0.25, DASH_MADNESS_CD * (unlockedDashLevel(careerGhosts) >= 2 ? 0.75 : 1) * (1 - (skillRanks.dash_reflex ?? 0) * 0.12));
       dashChargeCooldown = rechargeTime;
     }
     dashCooldown = Math.max(0, dashCooldown - fixedDt);
@@ -740,6 +750,7 @@ export function runHeadlessGame(options: HeadlessRunOptions): HeadlessRunMetrics
       if (distance < NM_DIST && ghost.dangerous && !ghost.nearMiss) {
         ghost.nearMiss = true;
         awardXp(25);
+        score += 50 * comboMultiplier;
       } else if (distance >= NM_DIST) {
         ghost.nearMiss = false;
       }
@@ -761,7 +772,7 @@ export function runHeadlessGame(options: HeadlessRunOptions): HeadlessRunMetrics
   }
 
   return {
-    seed: options.seed, simulatedSeconds: elapsed, ticks, dotsCollected: dotCount, ghostsKilled: kills, mazesCleared,
+    seed: options.seed, simulatedSeconds: elapsed, ticks, dotsCollected: dotCount, ghostsKilled: kills, mazesCleared, score,
     xpEarned: xp, deaths, ghostsSpawned, level, gameOver: lives <= 0, dashes,
     empUses, bastionUses, laserKills, novaUses,
     singularityTriggered,
@@ -788,6 +799,7 @@ export function runHeadlessCampaign(options: HeadlessCampaignOptions): HeadlessC
   const durations: number[] = [];
   const xpByRun: number[] = [];
   const killsByRun: number[] = [];
+  const scoreByRun: number[] = [];
   const mazesByRun: number[] = [];
   const deathsByRun: number[] = [];
   const dotsByRun: number[] = [];
@@ -821,6 +833,7 @@ export function runHeadlessCampaign(options: HeadlessCampaignOptions): HeadlessC
     durations.push(run.simulatedSeconds);
     xpByRun.push(run.xpEarned);
     killsByRun.push(run.ghostsKilled);
+    scoreByRun.push(run.score);
     mazesByRun.push(run.mazesCleared);
     deathsByRun.push(run.deaths);
     dotsByRun.push(run.dotsCollected);
@@ -867,6 +880,8 @@ export function runHeadlessCampaign(options: HeadlessCampaignOptions): HeadlessC
     totalCampaignXp,
     totalCampaignSeconds: campaignSeconds,
     campaignXpPerMinute: campaignSeconds > 0 ? totalCampaignXp / (campaignSeconds / 60) : 0,
+    medianRunScore: percentile(scoreByRun, 0.5),
+    p90RunScore: percentile(scoreByRun, 0.9),
     averageRunKills: average(killsByRun),
     averageMazesCleared: average(mazesByRun),
     averageRunDeaths: average(deathsByRun),

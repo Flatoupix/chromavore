@@ -2,7 +2,7 @@
 //  CHROMAVORE — MAIN GAME ORCHESTRATOR & GAMELOOP
 // ═══════════════════════════════════════════════════════════════
 
-import { CW, CH, HUD_H, T, ROWS, COLS, BASE_COLS, MADNESS_COLS, HALF, DASH_MADNESS_CD, HIT_DIST, NM_DIST, CM, DASH_BTN, CC, C_DOT, C_PELLET, COMBO_DECAY, COMBO_DECAY_WIDE, STREAK_DECAY_WINDOW, KILL_STREAK_DECAY_WINDOW, GOD_MODE_DURATION, SINGULARITY_DURATION, getComboTier, GAME_VERSION, P_SPEED, P_MADNESS_SPEED, BONUS_DURATION, BONUS_ARENA_W, BONUS_ARENA_H, BONUS_FORCE_FIELD_BASE_RAD, BONUS_FORCE_FIELD_MAX_RAD, BONUS_SWARM_MAX, MADNESS_UNLOCK_KILLS, HD_AUDIO_UNLOCK_KILLS, CHRONO_MAX, CHRONO_DRAIN, CHRONO_TIMESCALE, CHRONO_TIMESCALE_V2, CHRONO_PASSIVE_RECHARGE, CHRONO_DOT_RECHARGE, CHRONO_NM_RECHARGE, getChromaTier } from './config/constants';
+import { CW, CH, HUD_H, T, ROWS, COLS, BASE_COLS, MADNESS_COLS, HALF, DASH_MADNESS_CD, HIT_DIST, NM_DIST, CM, DASH_BTN, CC, C_DOT, C_PELLET, COMBO_DECAY, COMBO_DECAY_WIDE, STREAK_DECAY_WINDOW, KILL_STREAK_DECAY_WINDOW, GOD_MODE_DURATION, SINGULARITY_DURATION, getComboTier, GAME_VERSION, BONUS_DURATION, BONUS_ARENA_W, BONUS_ARENA_H, BONUS_FORCE_FIELD_BASE_RAD, BONUS_FORCE_FIELD_MAX_RAD, BONUS_SWARM_MAX, MADNESS_UNLOCK_KILLS, HD_AUDIO_UNLOCK_KILLS, CHRONO_MAX, CHRONO_DRAIN, CHRONO_TIMESCALE, CHRONO_TIMESCALE_V2, CHRONO_PASSIVE_RECHARGE, CHRONO_DOT_RECHARGE, CHRONO_NM_RECHARGE, getChromaTier } from './config/constants';
 import { sounds } from './audio/SoundManager';
 import { MazeManager, MADNESS_LEVELS_4_3, MADNESS_LEVELS_16_9 } from './levels/levels';
 import { particles } from './systems/ParticleSystem';
@@ -22,6 +22,7 @@ import { experienceSystem, SKILL_NODES, type LevelUpEvent } from './systems/Expe
 import { profileManager, LEGACY_SYNC_CODE } from './systems/ProfileManager';
 import { wobbleBanner } from './graphics/WobbleBanner';
 import { SingularityBoss } from './entities/SingularityBoss';
+import { dotXp, killScore, PELLET_XP, playerBaseSpeed, streakBonusScore, vortexKillScore } from './config/balance';
 import { formatScoreCompact } from './utils/format';
 import { DiscoveryManager } from './ui/DiscoveryManager';
 import { getArcadeDiscovery, getBaseDiscovery, getCustomDiscovery, type BaseDiscoveryId } from './ui/DiscoveryCatalog';
@@ -1910,7 +1911,7 @@ class Game {
 
     // Grant 1.8s invulnerability on level warp to avoid instant collision
     this.player.invuln = Math.max(this.player.invuln, 1.8);
-    this.player.speed = (this.maze.cols > 21 ? P_MADNESS_SPEED : P_SPEED) * this.loopSpeedMultiplier;
+    this.player.speed = playerBaseSpeed(isWidescreen, progression.totalGhosts) * this.loopSpeedMultiplier;
 
     // Relocate any ghosts trapped in new layout
     for (const e of this.enemyManager.enemies) {
@@ -2172,7 +2173,7 @@ class Game {
               if (e.st !== 'dead' && e.st !== 'return') {
                 const ep = this.enemyManager.getPos(e);
                 if (Math.hypot(ep.x - px, ep.y - py) < T * 1.4) {
-                  this.score += 200 * this.combo.m * 3;
+                  this.score += 200;
                   this.onKillGhost(e, ep.x, ep.y);
                 }
               }
@@ -2271,8 +2272,7 @@ class Game {
 
     // Bonus de points tous les 10 spectres dans la streak !
     if (countForStreak && this.madnessStreak % 10 === 0) {
-      const milestoneTier = (this.madnessStreak / 10);
-      const ghostStreakBonus = 2500 * milestoneTier * (this.combo.m || 1);
+      const ghostStreakBonus = streakBonusScore(this.madnessStreak);
       this.score += ghostStreakBonus;
       particles.addPop(ex, ey - 32, `KILL STREAK x${this.madnessStreak} ! +${formatScoreCompact(ghostStreakBonus)}`, '#ffd700', 16);
       sounds.play('streak');
@@ -2296,7 +2296,7 @@ class Game {
     }
 
     const ghostScoreMult = experienceSystem.getGhostKillScoreMultiplier();
-    const pts = Math.round(250 * Math.min(this.madnessStreak, 32) * ghostScoreMult);
+    const pts = Math.round(killScore(this.madnessStreak) * ghostScoreMult);
     this.score += pts;
     particles.addPop(ex, ey - 15, '+' + formatScoreCompact(pts), '#ffd700', 16);
 
@@ -2491,7 +2491,7 @@ class Game {
 
   private checkBonusScoreMilestones() {
     if (profileManager.gameMode !== 'custom') return;
-    const milestones = [50000, 100000, 200000, 350000];
+    const milestones = [2500, 10000, 20000, 35000];
     for (const m of milestones) {
       if (this.bonusScore >= m && !this.bonusVortexMilestonesHit.has(m)) {
         this.bonusVortexMilestonesHit.add(m);
@@ -2656,7 +2656,7 @@ class Game {
           g.alive = false;
           killsThisFrame++;
           this.bonusKills++;
-          const ghostPts = 250 + Math.min(3000, this.bonusKills * 25);
+          const ghostPts = vortexKillScore(this.bonusKills, 10);
           this.bonusScore += ghostPts;
           this.score += ghostPts;
           frameScore += ghostPts;
@@ -2753,7 +2753,7 @@ class Game {
         this.bonusKills++;
 
         // Real-time points on each enemy killed!
-        const ghostPts = 200 + Math.min(3000, this.bonusKills * 25);
+        const ghostPts = vortexKillScore(this.bonusKills, 10);
         this.bonusScore += ghostPts;
         this.score += ghostPts;
         frameScore += ghostPts;
@@ -2854,11 +2854,11 @@ class Game {
         particles.flash(it.color, 0.4);
         particles.shake(14, 0.45);
 
-        let itemScore = 500000;
+        let itemScore = 5000;
         let itemKills = 0;
 
         if (it.type === 'nova_capsule') {
-          itemScore = 750000;
+          itemScore = 7500;
           sounds.play('nova');
           // Supernova Shockwave: expanding golden ring & immediate screen shake
           this.bonusNovaRing = { x: it.x, y: it.y, radius: 20, life: 0.8 };
@@ -2873,7 +2873,7 @@ class Game {
               g.alive = false;
               itemKills++;
               this.bonusKills++;
-              const pts = 500 + Math.min(3000, this.bonusKills * 25);
+              const pts = vortexKillScore(this.bonusKills, 25);
               this.bonusScore += pts;
               this.score += pts;
               this.onBonusGhostKilled(g);
@@ -2889,7 +2889,7 @@ class Game {
             }
           }
         } else if (it.type === 'black_hole') {
-          itemScore = 1000000;
+          itemScore = 10000;
           sounds.play('powerup');
           // Spawn persistent Black Hole singularity in arena for 4.5s
           this.bonusVortex = { x: it.x, y: it.y, life: 4.5, maxLife: 4.5 };
@@ -2897,7 +2897,7 @@ class Game {
           particles.flash('#bb44ff', 0.35);
           particles.emit(it.x, it.y, 40, '#bb44ff', { speed: 200, size: 5, life: 0.6 });
         } else if (it.type === 'lightning_burst') {
-          itemScore = 500000;
+          itemScore = 5000;
           sounds.play('dash');
           // Activate Cross Hyper Beams (3.5s) + Overdrive speed & 0-cd dash!
           this.bonusLaserTimer = 3.5;
@@ -2907,7 +2907,7 @@ class Game {
           particles.flash('#00ffff', 0.35);
           particles.emit(this.bonusPacPos.x, this.bonusPacPos.y, 40, '#00ffff', { speed: 220, size: 5, life: 0.5 });
         } else if (it.type === 'tsunami_burst') {
-          itemScore = 800000;
+          itemScore = 8000;
           sounds.play('wave');
           // Launch real advancing Cosmic Tsunami wave across arena from left to right
           this.bonusTsunamiX = 0;
@@ -2948,7 +2948,7 @@ class Game {
           g.alive = false;
           laserKills++;
           this.bonusKills++;
-          const pts = 400 + Math.min(3000, this.bonusKills * 25);
+          const pts = vortexKillScore(this.bonusKills, 20);
           laserScore += pts;
           this.bonusScore += pts;
           this.score += pts;
@@ -2992,7 +2992,7 @@ class Game {
           g.alive = false;
           vortexKills++;
           this.bonusKills++;
-          const pts = 550 + Math.min(3000, this.bonusKills * 25);
+          const pts = vortexKillScore(this.bonusKills, 25);
           vortexScore += pts;
           this.bonusScore += pts;
           this.score += pts;
@@ -3040,7 +3040,7 @@ class Game {
           g.alive = false;
           tsunamiKills++;
           this.bonusKills++;
-          const pts = 500 + Math.min(3000, this.bonusKills * 25);
+          const pts = vortexKillScore(this.bonusKills, 25);
           tsunamiScore += pts;
           this.bonusScore += pts;
           this.score += pts;
@@ -3090,7 +3090,7 @@ class Game {
       for (let i = 0; i < this.bonusActiveCount; i++) {
         const g = this.bonusGhosts[i];
         this.bonusKills++;
-        const ghostPts = 200 + Math.min(3000, this.bonusKills * 25);
+        const ghostPts = vortexKillScore(this.bonusKills, 10);
         this.bonusScore += ghostPts;
         this.score += ghostPts;
         this.onBonusGhostKilled(g);
@@ -3114,7 +3114,7 @@ class Game {
       if (profileManager.gameMode === 'custom') {
         const totalEarned = this.bonusVortexKillXp + this.bonusVortexMilestoneXp;
         const remainingCap = Math.max(0, 450 - totalEarned);
-        const finalBonusXp = Math.min(remainingCap, Math.floor(this.bonusScore / 60000));
+        const finalBonusXp = Math.min(remainingCap, Math.floor(this.bonusScore / 1000));
         if (finalBonusXp > 0) {
           const lvlUpVortex = experienceSystem.addXp(finalBonusXp, 'vortex_score');
           if (lvlUpVortex) {
@@ -3347,7 +3347,7 @@ class Game {
           input.currentMana = this.mana;
         }
 
-        const lvlUpPellet = experienceSystem.addXp(35, 'pellet');
+        const lvlUpPellet = experienceSystem.addXp(PELLET_XP, 'pellet');
         if (lvlUpPellet) {
           this.onPlayerLevelUp(lvlUpPellet, px, py);
         }
@@ -3382,7 +3382,7 @@ class Game {
         const pts = Math.round(10 * this.combo.m * (1 + aetherBonus));
         this.score += pts;
 
-        const dotXpGain = 3 + (this.combo.m >= 4 ? Math.min(10, Math.floor(this.combo.m / 2)) : 0);
+        const dotXpGain = dotXp(this.combo.m);
         const lvlUpDot = experienceSystem.addXp(dotXpGain, 'dot');
         if (lvlUpDot) {
           this.onPlayerLevelUp(lvlUpDot, px, py);

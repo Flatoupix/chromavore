@@ -2,7 +2,8 @@
 //  CHROMAVORE — ENEMY GHOSTS & AI LOGIC
 // ═══════════════════════════════════════════════════════════════
 
-import { T, HALF, COLS, ROWS, CW, EC, PI, PI2, E_SPEED, DOOR, GHOST } from '../config/constants';
+import { ghostArenaSpeed, ghostBaseSpeed } from '../config/balance';
+import { T, HALF, COLS, ROWS, CW, EC, PI, PI2, DOOR, GHOST } from '../config/constants';
 import { MazeManager } from '../levels/levels';
 import { superItems } from '../systems/SuperItems';
 import { progression } from '../systems/ProgressionSystem';
@@ -118,7 +119,7 @@ export class EnemyManager {
       }
 
       const tp = types[(Math.random() * types.length) | 0];
-      const spd = (E_SPEED + Math.min(2.5, madnessKills * 0.015)) * (tp === 'rusher' ? 1.3 : tp === 'orbiter' ? 1.1 : 1.0);
+      const spd = ghostBaseSpeed(tp, madnessKills);
       const isFlee = powerups && powerups.pred.on && powerups.pred.global && powerups.pred.t > 0;
       // Direction initiale latérale alternée — s'élance immédiatement dans l'artère horizontale
       const initDx = (threatCount % 2 === 0) ? 1 : -1;
@@ -233,7 +234,7 @@ export class EnemyManager {
         continue; // Skip moving when cryo-frozen
       }
 
-      let spd = e.speed * this.speedMultiplier;
+      let spd = e.speed * ghostArenaSpeed(maze.cols > 21) * this.speedMultiplier;
       if (e.st === 'flee') spd *= 0.55;
       if (e.st === 'return') {
         spd *= 2.5;
