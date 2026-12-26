@@ -1,6 +1,6 @@
 {
   "name": "chromavore",
-  "version": "5.12.1",
+  "version": "5.12.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "simulate:headless": "node scripts/run-headless-calibration.mjs",
     "test:firebase": "node scripts/verify-firebase.mjs",
-    "test": "node scripts/test-personal-records.mjs && node scripts/test-discovery-contracts.mjs"
+    "test:rules": "npx --yes firebase-tools@latest emulators:exec --only database --project demo-chromavore \"node scripts/test-firebase-rules.mjs\"",
+    "test": "node scripts/test-personal-records.mjs && node scripts/test-discovery-contracts.mjs && node scripts/test-cloud-sync.mjs && node scripts/test-balance.mjs"
   },
   "devDependencies": {
     "typescript": "^5.4.5",

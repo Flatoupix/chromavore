@@ -203,7 +203,7 @@ export const SKILL_NODES: SkillNode[] = [
     icon: 'nova',
     maxRank: 4,
     costPerRank: 1,
-    desc: 'Adds +20% XP gained from all sources, +10 Max Mana, and +0.6 MP/s regen per rank (up to +80% XP, +40 Max Mana).',
+    desc: 'Adds +15% XP from all sources, +15% dot score, +10 Max Mana, and +0.375 MP/s regen per rank (up to +60% XP, +40 Max Mana).',
     tradeoffDesc: 'Directly accelerates account progression and sequence spell capacity. Reduces spell cooldowns by 8% per rank.'
   },
   {

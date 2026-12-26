@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#090117">
-<title>CHROMAVORE v5.12.1 // SYNTHWAVE 1984</title>
+<title>CHROMAVORE v5.12.2 // SYNTHWAVE 1984</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='55,5 15,55 45,55 35,95 85,45 55,45' fill='%2300f0ff'/></svg>">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -379,7 +379,7 @@ canvas{
         RESTORE SAVED PROFILE
       </div>
       <div style="color:#8899bb;font-size:10px;margin-bottom:14px;line-height:1.4;">
-        Enter your Username and 6-character Sync Code to restore your career stats, skills, and high scores.
+        Enter your Username and Sync ID (shown on the main menu) to restore your career stats, skills, and high scores.
       </div>
       <div style="text-align:left;color:#00ffff;font-size:10px;font-weight:bold;margin-bottom:4px;">USERNAME</div>
       <input id="restore-pseudo-input" type="text" maxlength="12" autocomplete="off" placeholder="FLATOUPIX"
@@ -390,8 +390,8 @@ canvas{
           outline:none;letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;
         "
       />
-      <div style="text-align:left;color:#ffd700;font-size:10px;font-weight:bold;margin-bottom:4px;">SYNC ID (E.g. CHV-8429)</div>
-      <input id="restore-code-input" type="text" maxlength="8" autocomplete="off" placeholder="CHV-XXXX"
+      <div style="text-align:left;color:#ffd700;font-size:10px;font-weight:bold;margin-bottom:4px;">SYNC ID (CHV- + 12 CHARACTERS)</div>
+      <input id="restore-code-input" type="text" maxlength="16" autocomplete="off" placeholder="CHV-XXXXXXXXXXXX"
         style="
           background:#0c1830;border:1.5px solid #ffd700;border-radius:6px;
           color:#ffd700;font-family:monospace;font-size:15px;font-weight:bold;
@@ -533,7 +533,7 @@ canvas{
     </div>
   </div>
 </div>
-<div id="chv-version-overlay" style="position:fixed;bottom:4px;right:8px;font-size:9.5px;color:rgba(0,255,255,0.45);font-family:monospace;pointer-events:none;z-index:99;letter-spacing:0.5px;">v5.12.1</div>
+<div id="chv-version-overlay" style="position:fixed;bottom:4px;right:8px;font-size:9.5px;color:rgba(0,255,255,0.45);font-family:monospace;pointer-events:none;z-index:99;letter-spacing:0.5px;">v5.12.2</div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

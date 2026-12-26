@@ -3,6 +3,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { FIREBASE_CONFIG } from '../config/firebase';
+import { DEFAULT_PSEUDO } from './ProfileManager';
 
 export interface LeaderboardEntry {
   pseudo: string;
@@ -216,7 +217,7 @@ class LeaderboardManager {
     const targetList = mode === 'custom' ? this.customEntries : this.arcadeEntries;
     const remoteList: LeaderboardEntry[] = [];
     for (const item of Object.values(source as Record<string, any>)) {
-      if (item && item.pseudo && typeof item.score === 'number' && (item.kills ?? 0) > 0) {
+      if (item && item.pseudo && item.pseudo.trim().toUpperCase() !== DEFAULT_PSEUDO && typeof item.score === 'number' && (item.kills ?? 0) > 0) {
         remoteList.push({
           pseudo: item.pseudo.slice(0, 12).toUpperCase(),
           score: item.score,
@@ -235,7 +236,7 @@ class LeaderboardManager {
         const rBetter = (r.kills ?? 0) > (ex.kills ?? 0) || ((r.kills ?? 0) === (ex.kills ?? 0) && r.score > ex.score);
         if (rBetter) {
           targetList[idx] = r;
-        } else {
+        } else if ((ex.kills ?? 0) > (r.kills ?? 0) || ex.score > r.score) {
           this.pushRemote(ex);
         }
       } else {
@@ -256,7 +257,8 @@ class LeaderboardManager {
 
   public async pushRemote(entry: LeaderboardEntry): Promise<boolean> {
     const dbUrl = (FIREBASE_CONFIG.databaseURL || localStorage.getItem('chv_firebase_url') || '').trim().replace(/\/+$/, '');
-    if (!dbUrl) return false;
+    // The default nickname is shared by every new player: never publish it.
+    if (!dbUrl || entry.pseudo.trim().toUpperCase() === DEFAULT_PSEUDO) return false;
 
     const mode = entry.mode || 'arcade';
     const path = mode === 'custom' ? 'custom' : 'arcade';
@@ -272,8 +274,7 @@ class LeaderboardManager {
         this.remoteError = null;
         return true;
       } else if (res.status === 401 || res.status === 403) {
-        this.remoteOnline = false;
-        this.remoteError = 'PERMISSION_DENIED';
+        // The rules refuse a score that does not beat the stored one; the board itself is still online.
         return false;
       } else {
         this.remoteOnline = false;
@@ -292,30 +293,6 @@ class LeaderboardManager {
     localStorage.setItem('chv_firebase_url', url.trim());
     FIREBASE_CONFIG.databaseURL = url.trim();
     this.syncRemote();
-  }
-
-  // ---------- Reset utilities (personal project, no extra guard) ----------
-  /** Remove local leaderboard storage */
-  public clearLocal(): void {
-    try {
-      localStorage.removeItem(STORAGE_ARCADE_KEY);
-      localStorage.removeItem(STORAGE_CUSTOM_KEY);
-      localStorage.removeItem(LEGACY_STORAGE_KEY);
-      this.arcadeEntries = [];
-      this.customEntries = [];
-    } catch {}
-  }
-
-  /** Hard reset: clear local and delete remote data */
-  public async hardReset(): Promise<void> {
-    this.clearLocal();
-    const dbUrl = (FIREBASE_CONFIG.databaseURL || localStorage.getItem('chv_firebase_url') || '').trim().replace(/\/+$/, '');
-    if (!dbUrl) return;
-    try {
-      await fetch(`${dbUrl}/leaderboard.json`, { method: 'DELETE' });
-    } catch (err) {
-      console.warn('Leaderboard hard reset remote error:', err);
-    }
   }
 }
 

@@ -2119,8 +2119,8 @@ export class Renderer {
         };
       case 'super_frequency':
         return {
-          current: rank > 0 ? `+${rank * 15}% Pellet XP & Score, -${rank * 8}% Spell Cooldowns` : 'Standard XP & cooldowns',
-          next: isMax ? 'Maximized (+60% XP, -32% CDs)' : `+${(rank + 1) * 15}% XP/Score, -${(rank + 1) * 8}% Spell CDs`
+          current: rank > 0 ? `+${rank * 15}% XP (all sources) & dot score, -${rank * 8}% Spell Cooldowns` : 'Standard XP & cooldowns',
+          next: isMax ? 'Maximized (+60% XP, -32% CDs)' : `+${(rank + 1) * 15}% XP & dot score, -${(rank + 1) * 8}% Spell CDs`
         };
       case 'singularity_mastery':
         return {

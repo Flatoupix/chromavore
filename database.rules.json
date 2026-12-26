@@ -1,12 +1,32 @@
 {
   "rules": {
+    ".read": false,
+    ".write": false,
     "leaderboard": {
       ".read": true,
-      ".write": true
+      "$mode": {
+        "$name": {
+          ".write": "($mode === 'arcade' || $mode === 'custom') && newData.exists() && (!data.exists() || !data.child('kills').isNumber() || newData.child('kills').val() > data.child('kills').val() || (newData.child('kills').val() === data.child('kills').val() && newData.child('score').val() >= data.child('score').val()))",
+          ".validate": "newData.hasChildren(['pseudo', 'score', 'kills', 'date'])",
+          "pseudo": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 12" },
+          "score": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "kills": { ".validate": "newData.isNumber() && newData.val() > 0" },
+          "streak": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "mode": { ".validate": "newData.val() === $mode" },
+          "date": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "$other": { ".validate": false }
+        }
+      }
     },
     "players": {
-      ".read": true,
-      ".write": true
+      "$code": {
+        ".read": "$code.matches(/^CHV-[A-HJ-NP-Z2-9]{12}$/)",
+        ".write": "$code.matches(/^CHV-[A-HJ-NP-Z2-9]{12}$/) && newData.exists()",
+        ".validate": "newData.hasChildren(['pseudo', 'syncCode', 'careerGhosts'])",
+        "pseudo": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 12" },
+        "syncCode": { ".validate": "newData.val() === $code" },
+        "careerGhosts": { ".validate": "newData.isNumber() && newData.val() >= 0" }
+      }
     }
   }
 }

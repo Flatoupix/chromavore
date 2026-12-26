@@ -244,7 +244,7 @@ export function getCustomDiscovery(skillId: string, rank: number): DiscoveryCard
       c = content('titan', rank === 3 ? 'Your Dash now eliminates Titans.' : `Dashing through a Titan freezes it for ${rank === 2 ? '4.5' : '3'}s.${rank === 2 ? ' Titans also move 35% slower.' : ''}`, `Hit Titans with Dash. Normal collisions remain lethal. ${dashUse}`, ['Space'], rank);
       break;
     case 'super_frequency':
-      c = content('harvest', `Dot and pellet score and XP increase by ${rank * 15}%; spell cooldowns drop by ${rank * 8}%.`, 'Collect dots and pellets normally. The bonus and cooldown reduction apply automatically.', [], rank);
+      c = content('harvest', `XP from every source and dot score increase by ${rank * 15}%; spell cooldowns drop by ${rank * 8}%.`, 'Play normally. The bonus and cooldown reduction apply automatically.', [], rank);
       break;
     case 'singularity_mastery':
       c = content('mastery', `Combo and ghost-streak grace periods gain ${(rank * .4).toFixed(1)} seconds.${rank === 3 ? ' Singularity lasts 35 seconds instead of 30.' : ''}`, 'Keep collecting and chaining ghost kills. Reach a ×200 ghost streak to trigger Singularity.', [], rank);

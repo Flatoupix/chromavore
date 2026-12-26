@@ -29,21 +29,30 @@ export interface PlayerProfile {
 
 const STORAGE_PROFILE = 'chv_profile_v1';
 const STORAGE_SYNC_CODE = 'chv_sync_code';
+const SYNC_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const REMOTE_PUSH_INTERVAL_MS = 15000;
+
+export const DEFAULT_PSEUDO = 'PLAYER1';
+/** The code is the only key to a cloud profile, so it must stay unguessable. Keep in step with database.rules.json. */
+export const SYNC_CODE = /^CHV-[A-HJ-NP-Z2-9]{12}$/;
+export const LEGACY_SYNC_CODE = /^CHV-.{4}$/;
 
 class ProfileManager {
   public profile: PlayerProfile;
+  private pushTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.profile = this.loadProfile();
+    // Short codes from earlier versions were guessable: replace them once, keeping all progress.
+    if (!SYNC_CODE.test(this.profile.syncCode || '') && typeof localStorage !== 'undefined') {
+      this.profile.syncCode = this.generateSyncCode();
+      this.saveProfile();
+    }
   }
 
   public generateSyncCode(): string {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let code = 'CHV-';
-    for (let i = 0; i < 4; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return code;
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    return 'CHV-' + Array.from(bytes, b => SYNC_ALPHABET[b % SYNC_ALPHABET.length]).join('');
   }
 
   private loadProfile(): PlayerProfile {
@@ -69,7 +78,7 @@ class ProfileManager {
       }
     } catch {}
 
-    const lastPseudo = (localStorage.getItem('chv_last_pseudo') || 'PLAYER1').slice(0, 12).toUpperCase();
+    const lastPseudo = (localStorage.getItem('chv_last_pseudo') || DEFAULT_PSEUDO).slice(0, 12).toUpperCase();
     const existingCode = localStorage.getItem(STORAGE_SYNC_CODE) || this.generateSyncCode();
     localStorage.setItem(STORAGE_SYNC_CODE, existingCode);
 
@@ -127,7 +136,7 @@ class ProfileManager {
       localStorage.setItem('chv_badges', JSON.stringify(this.profile.badges));
       localStorage.setItem('chv_discovered_skills', JSON.stringify(this.profile.discoveredSkills || []));
     } catch {}
-    this.pushRemote();
+    this.schedulePush();
   }
 
   public isSkillDiscovered(skillId: string): boolean {
@@ -178,14 +187,33 @@ class ProfileManager {
     this.saveProfile();
   }
 
-  public async pushRemote() {
-    const dbUrl = (FIREBASE_CONFIG.databaseURL || localStorage.getItem('chv_firebase_url') || '').trim().replace(/\/+$/, '');
-    if (!dbUrl || !this.profile.pseudo) return;
+  /** Local saves are immediate; the cloud copy is sent at most once per interval. */
+  private schedulePush() {
+    if (this.pushTimer !== null || !this.remoteUrl()) return;
+    this.pushTimer = setTimeout(() => this.flushRemote(), REMOTE_PUSH_INTERVAL_MS);
+  }
 
-    const safeKey = encodeURIComponent(this.profile.pseudo.replace(/[.#$\[\]\/]/g, '_'));
+  /** Sends pending changes now (end of run, tab hidden). Does nothing when the cloud is up to date. */
+  public flushRemote() {
+    if (this.pushTimer === null) return;
+    clearTimeout(this.pushTimer);
+    this.pushTimer = null;
+    void this.pushRemote();
+  }
+
+  private remoteUrl(): string {
+    return (FIREBASE_CONFIG.databaseURL || localStorage.getItem('chv_firebase_url') || '').trim().replace(/\/+$/, '');
+  }
+
+  private async pushRemote() {
+    const dbUrl = this.remoteUrl();
+    // A profile without any kill has nothing worth restoring.
+    if (!dbUrl || !this.profile.pseudo || !this.profile.careerGhosts) return;
+
     try {
-      await fetch(`${dbUrl}/players/${safeKey}.json`, {
+      await fetch(`${dbUrl}/players/${this.profile.syncCode}.json`, {
         method: 'PUT',
+        keepalive: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(this.profile)
       });
@@ -195,18 +223,18 @@ class ProfileManager {
   }
 
   public async restoreProfile(pseudo: string, syncCode: string): Promise<boolean> {
-    const dbUrl = (FIREBASE_CONFIG.databaseURL || localStorage.getItem('chv_firebase_url') || '').trim().replace(/\/+$/, '');
+    const dbUrl = this.remoteUrl();
     if (!dbUrl) return false;
 
     const cleanPseudo = pseudo.trim().toUpperCase().slice(0, 12);
     const cleanCode = syncCode.trim().toUpperCase();
-    const safeKey = encodeURIComponent(cleanPseudo.replace(/[.#$\[\]\/]/g, '_'));
+    if (!SYNC_CODE.test(cleanCode)) return false;
 
     try {
-      const res = await fetch(`${dbUrl}/players/${safeKey}.json`);
+      const res = await fetch(`${dbUrl}/players/${cleanCode}.json`);
       if (res.ok) {
         const remoteProfile: PlayerProfile = await res.json();
-        if (remoteProfile && remoteProfile.syncCode.toUpperCase() === cleanCode) {
+        if (remoteProfile && remoteProfile.syncCode === cleanCode && remoteProfile.pseudo === cleanPseudo) {
           this.profile = remoteProfile;
           this.saveProfile();
           return true;
