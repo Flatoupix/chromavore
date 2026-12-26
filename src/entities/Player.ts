@@ -2,7 +2,8 @@
 //  CHROMAVORE — PLAYER ENTITY & OFFENSIVE DASH
 // ═══════════════════════════════════════════════════════════════
 
-import { T, HALF, COLS, ROWS, CW, P_RAD, C_PLAYER, PI, PI2, DASH_DIST, DASH_CD, DASH_MADNESS_CD, P_SPEED, P_MADNESS_BASE_SPEED, P_MADNESS_SPEED, CC, COMBO_DECAY, GOD_MODE_DURATION, getComboTier, ChromaTier } from '../config/constants';
+import { T, HALF, COLS, ROWS, CW, P_RAD, C_PLAYER, PI, PI2, DASH_DIST, DASH_CD, DASH_MADNESS_CD, P_SPEED, CC, COMBO_DECAY, GOD_MODE_DURATION, getComboTier, ChromaTier } from '../config/constants';
+import { playerBaseSpeed } from '../config/balance';
 import { sounds } from '../audio/SoundManager';
 import { particles } from '../systems/ParticleSystem';
 import { MazeManager } from '../levels/levels';
@@ -125,9 +126,7 @@ export class Player {
       // In 4/3 version (early game), strictly authentic P_SPEED (no speed increase)
       this.speed = P_SPEED * speedMult;
     } else {
-      const progressionBoost = 4.3;
-      const calculatedSpeed = P_MADNESS_BASE_SPEED + progressionBoost;
-      this.speed = calculatedSpeed * speedMult;
+      this.speed = playerBaseSpeed(true, progression.totalGhosts) * speedMult;
     }
     this.invuln = 2.0;
     this.dashCharges = this.getMaxDashCharges();
@@ -305,10 +304,9 @@ export class Player {
         this.pelletSpeedBonus = Math.max(0, this.pelletSpeedBonus - dt * 0.45 * chronoScale);
       }
       const pelletSurge = (this.superPelletBoostTimer > 0 ? 1.8 : 0) + this.pelletSpeedBonus;
-      const progressionBoost = 4.3;
-      const madnessCalculatedSpeed = P_MADNESS_BASE_SPEED + progressionBoost;
+      const arenaSpeed = playerBaseSpeed(true, progression.totalGhosts);
       const nitroBonus = (isCustomMode && isNitro) ? experienceSystem.getNitroSpeedBonus() : 0;
-      const baseSpeed = isNitro ? madnessCalculatedSpeed * (1.30 + nitroBonus) : madnessCalculatedSpeed;
+      const baseSpeed = isNitro ? arenaSpeed * (1.30 + nitroBonus) : arenaSpeed;
       this.speed = ((baseSpeed * (1 + surgeBonus)) + pelletSurge) * speedMult * chronoScale;
     }
 

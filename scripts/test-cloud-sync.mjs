@@ -25,7 +25,7 @@ try {
   FIREBASE_CONFIG.databaseURL = 'https://example.invalid';
   storage.set('chv_profile_v1', JSON.stringify({
     pseudo: 'NEO', syncCode: 'CHV-8429', careerGhosts: 640, accountLevel: 7, accountXp: 10, skillPoints: 2,
-    skillUpgrades: { chrono_tank: 1 }, hiScore: 900, bestMadnessKills: 40, badges: {}, updatedAt: ''
+    skillUpgrades: { chrono_tank: 1 }, hiScore: 900, arcadeHiScore: 900, customHiScore: 300, bestMadnessKills: 40, badges: {}, updatedAt: ''
   }));
   let pending = null;
   globalThis.setTimeout = (run, delay) => (pending = { run, delay });
@@ -38,6 +38,14 @@ try {
     assert.match(code, SYNC_CODE);
     assert.equal(profileManager.profile.careerGhosts, 640);
     assert.equal(new profileManager.constructor().profile.syncCode, code);
+  });
+  await check('records from the old score scale are archived, kill records are kept', () => {
+    const { profile } = new profileManager.constructor();
+    assert.deepEqual(profile.archivedScores, { overall: 900, arcade: 900, custom: 300 });
+    assert.deepEqual([profile.hiScore, profile.arcadeHiScore, profile.customHiScore], [0, 0, 0]);
+    assert.equal(profile.bestMadnessKills, 40);
+    profile.arcadeHiScore = 50;
+    assert.equal(new profileManager.constructor().profile.archivedScores.arcade, 900);
   });
   await check('100 saves send one request, with the latest state', () => {
     profileManager.flushRemote();

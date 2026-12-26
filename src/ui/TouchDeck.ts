@@ -4,6 +4,7 @@
 
 import { CW, CH } from '../config/constants';
 import { input } from '../core/InputManager';
+import type { ViewTransform } from './MobileView';
 
 export function isMobileOrTablet(): boolean {
   return /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -18,6 +19,9 @@ export class TouchDeckManager {
   private touchActivated: boolean = false;
   private isControlsVisible: boolean = false;
   private dashRing: SVGCircleElement | null = null;
+  private hud = document.getElementById('phone-hud');
+  private stick = document.getElementById('touch-stick');
+  private hudKey = '';
 
   constructor() {
     this.mobileControls = document.getElementById('mobile-controls') || document.getElementById('touch-deck');
@@ -32,6 +36,56 @@ export class TouchDeckManager {
 
   public isTouch(): boolean {
     return this.touchActivated;
+  }
+
+  public isPhone(): boolean {
+    return this.touchActivated && Math.min(window.innerWidth, window.innerHeight) <= 600;
+  }
+
+  public screenSize(): { w: number; h: number } {
+    return { w: window.innerWidth, h: window.innerHeight };
+  }
+
+  /** Moves the canvas with a CSS transform: the arena itself is not redrawn at another size. */
+  public setView(view: ViewTransform, showHud: boolean) {
+    if (!this.canvas) return;
+    this.canvas.classList.add('phone-view');
+    this.canvas.style.width = `${this.canvas.width}px`;
+    this.canvas.style.height = `${this.canvas.height}px`;
+    this.canvas.style.transform = `translate(${view.x.toFixed(1)}px, ${view.y.toFixed(1)}px) scale(${view.scale.toFixed(4)})`;
+    this.hud?.classList.toggle('active', showHud);
+    document.body.classList.toggle('phone-run', showHud);
+  }
+
+  public clearView() {
+    if (!this.canvas?.classList.contains('phone-view')) return;
+    this.canvas.classList.remove('phone-view');
+    this.canvas.style.transform = '';
+    this.hud?.classList.remove('active');
+    document.body.classList.remove('phone-run');
+    this.resize();
+  }
+
+  public updateHud(score: string, status: string, bar: { ratio: number; color: string }) {
+    const key = `${score}|${status}|${bar.color}|${Math.round(bar.ratio * 100)}`;
+    if (!this.hud || key === this.hudKey) return;
+    this.hudKey = key;
+    this.hud.querySelector('.phone-score')!.textContent = score;
+    this.hud.querySelector('.phone-status')!.textContent = status;
+    const fill = this.hud.querySelector<HTMLElement>('.phone-bar i')!;
+    fill.style.transform = `scaleX(${Math.max(0, Math.min(1, bar.ratio))})`;
+    fill.style.background = bar.color;
+  }
+
+  public showStick(origin: { x: number; y: number }, dir: { x: number; y: number } = { x: 0, y: 0 }) {
+    if (!this.stick) return;
+    this.stick.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
+    this.stick.firstElementChild!.setAttribute('style', `transform:translate(${dir.x * 22}px, ${dir.y * 22}px)`);
+    this.stick.classList.add('active');
+  }
+
+  public hideStick() {
+    this.stick?.classList.remove('active');
   }
 
   public setVisible(show: boolean) {
@@ -137,7 +191,7 @@ export class TouchDeckManager {
   }
 
   public resize() {
-    if (!this.canvas) return;
+    if (!this.canvas || this.isPhone()) return; // Phones: see setView.
 
     const isLandscape = this.isMobileLandscape();
 

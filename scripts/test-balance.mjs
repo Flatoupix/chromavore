@@ -35,6 +35,7 @@ try {
   FIREBASE_CONFIG.databaseURL = '';
   const { profileManager } = await vite.ssrLoadModule('/src/systems/ProfileManager.ts');
   const { experienceSystem } = await vite.ssrLoadModule('/src/systems/ExperienceSystem.ts');
+  const balance = await vite.ssrLoadModule('/src/config/balance.ts');
   const { badges } = await vite.ssrLoadModule('/src/systems/BadgeSystem.ts');
   badges.unlock = () => {}; // Badges award their own XP, which would hide the amounts under test.
   await vite.ssrLoadModule('/src/main.ts');
@@ -111,8 +112,39 @@ try {
       return ghost.t;
     };
     const first = travel(0);
-    assert.ok(Math.abs(first - 0.2) < 1e-9, `first loop: ${first}`);
+    assert.ok(Math.abs(first - 0.2 * balance.ghostArenaSpeed(true)) < 1e-9, `first loop: ${first}`);
     assert.ok(Math.abs(travel(3) / first - 1.3) < 1e-9);
+  });
+  check('opening the 16:9 arena never doubles the pace, and speed then rises smoothly', () => {
+    const { playerBaseSpeed, ghostBaseSpeed, ghostArenaSpeed } = balance;
+    assert.ok(playerBaseSpeed(true, 500) / playerBaseSpeed(false, 499) < 1.5);
+    for (let kills = 500; kills < 4000; kills += 50) {
+      const step = playerBaseSpeed(true, kills + 50) - playerBaseSpeed(true, kills);
+      assert.ok(step >= 0 && step < 0.1, `${kills}: ${step}`);
+    }
+    // Late in a run, the fastest ghosts must be able to catch a player who has just opened the arena.
+    assert.ok(ghostBaseSpeed('rusher', 200) * ghostArenaSpeed(true) > playerBaseSpeed(true, 500));
+    assert.ok(ghostBaseSpeed('stalker', 200) * ghostArenaSpeed(true) < playerBaseSpeed(true, 500));
+  });
+
+  check('the game applies the shared speeds to the player and the ghosts', () => {
+    for (const [careerGhosts, wide] of [[100, false], [500, true], [3000, true]]) {
+      start({});
+      profileManager.profile.careerGhosts = careerGhosts;
+      game.maze.build(0, wide);
+      game.player.reset(game.maze, 1);
+      assert.equal(game.player.speed, balance.playerBaseSpeed(wide, careerGhosts));
+    }
+  });
+
+  check('a 100-kill streak stays on the same scale as clearing arenas', () => {
+    start({});
+    Object.assign(game, { score: 0, madnessStreak: 0 });
+    game.combo.m = 64;
+    const ghost = game.enemyManager.enemies[0];
+    for (let i = 0; i < 100; i++) { game.combo.m = 64; game.onKillGhost(ghost, 50, 50); }
+    assert.equal(game.madnessStreak, 100);
+    assert.ok(game.score > 100000 && game.score < 200000, `score: ${game.score}`);
   });
   console.log(`\n${checks} balance checks passed.`);
 } finally {

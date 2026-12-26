@@ -4,6 +4,7 @@
 
 import { FIREBASE_CONFIG } from '../config/firebase';
 import { MADNESS_UNLOCK_KILLS } from '../config/constants';
+import { SCORE_VERSION } from '../config/balance';
 import { discoveryFamily } from './DiscoveryIdentity';
 
 export interface PlayerProfile {
@@ -21,6 +22,9 @@ export interface PlayerProfile {
   arcadeBestKills?: number;
   customHiScore?: number;
   customBestKills?: number;
+  scoreVersion?: number;
+  /** Records earned on an older score scale: kept, but never compared with new runs. */
+  archivedScores?: { overall: number; arcade: number; custom: number };
   badges: Record<string, boolean>;
   discoveredSkills?: string[];
   pendingDiscoveries?: string[];
@@ -44,10 +48,21 @@ class ProfileManager {
   constructor() {
     this.profile = this.loadProfile();
     // Short codes from earlier versions were guessable: replace them once, keeping all progress.
-    if (!SYNC_CODE.test(this.profile.syncCode || '') && typeof localStorage !== 'undefined') {
-      this.profile.syncCode = this.generateSyncCode();
-      this.saveProfile();
-    }
+    const needsNewCode = !SYNC_CODE.test(this.profile.syncCode || '');
+    if (needsNewCode) this.profile.syncCode = this.generateSyncCode();
+    const scoresArchived = this.archiveOldScores(this.profile);
+    if ((needsNewCode || scoresArchived) && typeof localStorage !== 'undefined') this.saveProfile();
+  }
+
+  private archiveOldScores(profile: PlayerProfile): boolean {
+    if (profile.scoreVersion === SCORE_VERSION) return false;
+    const overall = profile.hiScore || 0;
+    const arcade = profile.arcadeHiScore ?? (profile.customHiScore === undefined ? overall : 0);
+    const custom = profile.customHiScore || 0;
+    if (overall || arcade || custom) profile.archivedScores = { overall, arcade, custom };
+    profile.hiScore = profile.arcadeHiScore = profile.customHiScore = 0;
+    profile.scoreVersion = SCORE_VERSION;
+    return true;
   }
 
   public generateSyncCode(): string {
@@ -235,6 +250,7 @@ class ProfileManager {
       if (res.ok) {
         const remoteProfile: PlayerProfile = await res.json();
         if (remoteProfile && remoteProfile.syncCode === cleanCode && remoteProfile.pseudo === cleanPseudo) {
+          this.archiveOldScores(remoteProfile);
           this.profile = remoteProfile;
           this.saveProfile();
           return true;
@@ -273,6 +289,7 @@ class ProfileManager {
       skillUpgrades: {},
       hiScore: 0,
       bestMadnessKills: 0,
+      scoreVersion: SCORE_VERSION,
       badges: {},
       updatedAt: new Date().toISOString()
     };

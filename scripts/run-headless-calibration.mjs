@@ -105,7 +105,7 @@ try {
 
   const report = {
     generatedAt: new Date().toISOString(),
-    version: '4.1.0',
+    version: '5.13.0',
     configuration: { gamesPerReplicate: games, replicates, maxSeconds, baseSeed: seed, scenarios },
     metricDefinitions: {
       campaignXpPerMinute: 'XP earned divided by cumulative simulated campaign minutes; meaned across independent campaign replicates.',
@@ -116,6 +116,7 @@ try {
       ? ['No simulated bot clears a maze in this sample; use these runs to compare bot survival/XP only, not to rebalance maze-clear rewards or human campaign pacing. Improve or validate navigation before making balance decisions from long-run progression.']
       : [],
     modelScope: [
+      'Speeds, score and XP come from src/config/balance.ts, the same formulas as the game.',
       'Uses production maze layouts and transitions, level-clear XP, loop speed scaling, movement/contact constants, XP awards for dots/pellets/ghost kills/near-misses, combo surge, career-kill dash unlocks, and level-up lives.',
       'Ghost steering and bot decision-making are approximations; the player is an automated policy, not a human skill model.',
       'Does not simulate Vortex sessions, super-item drops/effects, badge XP, or Titans.',
@@ -225,6 +226,8 @@ function summarize(runs) {
     campaignXpPerMinute: stat('campaignXpPerMinute'),
     averageRunSeconds: stat('averageRunSeconds'),
     medianRunXp: stat('medianRunXp'),
+    medianRunScore: stat('medianRunScore'),
+    p90RunScore: stat('p90RunScore'),
     averageRunKills: stat('averageRunKills'),
     averageMazesCleared: stat('averageMazesCleared'),
     averageRunDeaths: stat('averageRunDeaths'),
@@ -261,7 +264,7 @@ function toCsv(results, gamesPerReplicate) {
   const columns = [
     'botStrategy', 'skillPolicy', 'ghostXpComboCap', 'xpCurveMultiplier', 'xpGainMultiplier', 'singularityTriggerKills', 'arenaUnlockKills', 'replicate', 'games',
     'finalLevel', 'careerGhosts', 'widescreenRuns', 'campaignSeconds', 'campaignXp', 'campaignXpPerMinute', 'averageRunSeconds',
-    'medianRunXp', 'averageRunKills', 'averageMazesCleared', 'averageRunDeaths', 'averageDotsCollected',
+    'medianRunXp', 'medianRunScore', 'averageRunKills', 'averageMazesCleared', 'averageRunDeaths', 'averageDotsCollected',
     'averageDashes', 'averageEmpUses', 'averageBastionUses', 'averageLaserKills', 'averageNovaUses',
     'singularityRunRate', 'gameOverRate',
     'deltaXpPerMinutePctVsNoSkills', 'deltaLevelVsNoSkills',
@@ -275,7 +278,7 @@ function toCsv(results, gamesPerReplicate) {
         result.scenario.botStrategy, result.scenario.skillPolicy, result.scenario.ghostXpComboCap,
         result.scenario.xpCurveMultiplier, result.scenario.xpGainMultiplier, result.scenario.singularityTriggerKills, result.scenario.arenaUnlockKills, index + 1, gamesPerReplicate,
         run.finalProfile.accountLevel, run.finalProfile.careerGhosts, run.widescreenRuns ?? 0, run.totalCampaignSeconds, run.totalCampaignXp,
-        run.campaignXpPerMinute, run.averageRunSeconds, run.medianRunXp, run.averageRunKills,
+        run.campaignXpPerMinute, run.averageRunSeconds, run.medianRunXp, run.medianRunScore, run.averageRunKills,
         run.averageMazesCleared, run.averageRunDeaths,
         run.averageDotsCollected,
         run.averageDashes, run.averageEmpUses, run.averageBastionUses, run.averageLaserKills, run.averageNovaUses,

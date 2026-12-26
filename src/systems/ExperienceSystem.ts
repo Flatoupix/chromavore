@@ -7,6 +7,7 @@ import { sounds } from '../audio/SoundManager';
 import { particles } from './ParticleSystem';
 import { wobbleBanner } from '../graphics/WobbleBanner';
 import { SINGULARITY_TRIGGER_STREAK } from '../config/constants';
+import { xpRequiredForLevel } from '../config/balance';
 
 export interface LevelUpEvent {
   newLevel: number;
@@ -31,9 +32,7 @@ class ExperienceSystem {
    * smoothly scaling with sub-linear power to reward deep play and combos.
    */
   public getXpRequiredForLevel(level: number): number {
-    if (level < 1) return 185;
-    if (level >= 100) return Infinity; // Max level reached!
-    return Math.floor(120 + 65 * Math.pow(level, 1.35));
+    return xpRequiredForLevel(level);
   }
 
   /**
