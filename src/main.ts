@@ -23,6 +23,8 @@ import { profileManager, LEGACY_SYNC_CODE } from './systems/ProfileManager';
 import { wobbleBanner } from './graphics/WobbleBanner';
 import { SingularityBoss } from './entities/SingularityBoss';
 import { dotXp, killScore, PELLET_XP, playerBaseSpeed, streakBonusScore, vortexKillScore } from './config/balance';
+import { TouchStick } from './core/TouchStick';
+import { easeCamera, fitView, followView, menuFocus } from './ui/MobileView';
 import { formatScoreCompact } from './utils/format';
 import { DiscoveryManager } from './ui/DiscoveryManager';
 import { getArcadeDiscovery, getBaseDiscovery, getCustomDiscovery, type BaseDiscoveryId } from './ui/DiscoveryCatalog';
@@ -35,6 +37,9 @@ class Game {
   private player: Player;
   private enemyManager: EnemyManager;
   private touchDeck: TouchDeckManager;
+  private touchStick = new TouchStick();
+  private phoneCamera: { x: number; y: number } | null = null;
+  private phoneCameraAt = 0;
   public boss: SingularityBoss;
 
   // Game state
@@ -929,7 +934,7 @@ class Game {
         // Dynamic navigation links click at bottom:
         if (this.renderer?.menuLinks) {
           for (const link of this.renderer.menuLinks) {
-            if (Math.abs(cy - link.y) < 16 && Math.abs(cx - link.x) < link.w / 2 + 10) {
+            if (Math.abs(cy - link.y) < (link.h ?? 32) / 2 && Math.abs(cx - link.x) < link.w / 2 + 10) {
               if (link.id === 'help') {
                 this.state = 'instructions';
                 sounds.play('click');
@@ -1427,43 +1432,41 @@ class Game {
       this.activeSliderDrag = null;
     });
 
-    // Touch swipe steering & double tap dash
-    let touchStart: { x: number; y: number } | null = null;
-    let lastTouchTime = 0;
+    // Thumb stick anywhere on the screen, plus double tap to Dash
+    const stick = this.touchStick;
+    const uiTargets = '.mobile-btn, #mobile-controls button, #fullscreen-toggle, #name-modal, #restore-modal, #wipe-modal, #skill-discovery-modal';
+    const isSteering = () => this.state === 'playing' || this.state === 'ready' || this.state === 'lab' || this.state === 'bonus';
 
     window.addEventListener('touchstart', (e: TouchEvent) => {
-      if (this.isModalActive() || ((e.target as HTMLElement)?.closest && (e.target as HTMLElement).closest('.mobile-btn, #mobile-controls button, #name-modal, #restore-modal, #wipe-modal, #skill-discovery-modal'))) return;
-      if (!e.touches[0]) return;
-      touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      const now = performance.now();
-      if (now - lastTouchTime < 280) {
-        if (this.state === 'playing' || this.state === 'lab') {
-          this.executeDash();
-        }
+      if (this.isModalActive() || !isSteering()) return;
+      for (const touch of Array.from(e.changedTouches)) {
+        if ((touch.target as HTMLElement)?.closest?.(uiTargets)) continue;
+        if (stick.start(touch.identifier, touch.clientX, touch.clientY, performance.now())) this.touchDeck.showStick(stick.origin);
       }
-      lastTouchTime = now;
     }, { passive: true });
 
     window.addEventListener('touchmove', (e: TouchEvent) => {
-      if (this.isModalActive() || ((e.target as HTMLElement)?.closest && (e.target as HTMLElement).closest('.mobile-btn, #mobile-controls button, #name-modal, #restore-modal, #wipe-modal, #skill-discovery-modal'))) return;
-      if (!touchStart || !e.touches[0]) return;
-      const dx = e.touches[0].clientX - touchStart.x;
-      const dy = e.touches[0].clientY - touchStart.y;
-      if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
-        if (this.state === 'playing' || this.state === 'lab') {
-          if (Math.abs(dx) > Math.abs(dy)) {
-            input.setNextDir(dx > 0 ? 1 : -1, 0);
-          } else {
-            input.setNextDir(0, dy > 0 ? 1 : -1);
-          }
+      if (this.isModalActive() || !isSteering()) return;
+      for (const touch of Array.from(e.changedTouches)) {
+        const dir = stick.move(touch.identifier, touch.clientX, touch.clientY);
+        if (!dir) continue;
+        if (input.isSequenceMode) {
+          input.addSequenceDirection(dir.x > 0 ? 'right' : dir.x < 0 ? 'left' : dir.y > 0 ? 'down' : 'up');
+        } else {
+          input.setNextDir(dir.x, dir.y);
         }
-        touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        this.touchDeck.showStick(stick.origin, dir);
       }
     }, { passive: true });
 
-    window.addEventListener('touchend', () => {
-      touchStart = null;
+    window.addEventListener('touchend', (e: TouchEvent) => {
+      for (const touch of Array.from(e.changedTouches)) {
+        const doubleTap = stick.end(touch.identifier, performance.now());
+        if (doubleTap && !this.isModalActive() && (this.state === 'playing' || this.state === 'lab')) this.executeDash();
+      }
+      if (!stick.active) this.touchDeck.hideStick();
     });
+    window.addEventListener('touchcancel', () => { stick.cancel(); this.touchDeck.hideStick(); });
 
     window.addEventListener('keydown', (e: KeyboardEvent) => {
       if (this.isModalActive() || input.isKeySuppressed(e.code)) return;
@@ -4444,7 +4447,48 @@ class Game {
     this.renderer.drawBottomExpBar(this.time);
   }
 
+  /** True while a phone shows the zoomed arena, with its own score display. */
+  private updateMobileView(): boolean {
+    const isRun = this.state === 'playing' || this.state === 'ready' || this.state === 'dying';
+    const following = isRun && !input.isSequenceMode;
+    this.renderer.isPhone = this.touchDeck.isPhone();
+    if (!this.renderer.isPhone) {
+      this.touchDeck.clearView();
+      return false;
+    }
+    const { w, h } = this.touchDeck.screenSize();
+    if (following) {
+      const pos = this.player.getPos();
+      const arenaW = this.maze.cols * T, arenaH = this.maze.rows * T;
+      const target = {
+        x: this.renderer.cw / 2 + (pos.x - arenaW / 2) * this.cameraScale,
+        y: (ROWS * T) / 2 + (pos.y - arenaH / 2) * this.cameraScale
+      };
+      const now = performance.now();
+      this.phoneCamera = easeCamera(this.phoneCamera, target, Math.min(0.1, (now - this.phoneCameraAt) / 1000));
+      this.phoneCameraAt = now;
+      this.touchDeck.setView(followView(w, h, this.renderer.cw, this.phoneCamera, this.cameraScale), true);
+      const bar = this.boss.active
+        ? { ratio: this.boss.hp / this.boss.maxHp, color: '#ff0055' }
+        : this.combo.m >= 32
+          ? { ratio: this.combo.t / (this.combo.m >= 64 ? SINGULARITY_DURATION : GOD_MODE_DURATION), color: '#ffd700' }
+          : { ratio: this.combo.n / (this.maze.cols > 21 ? 210 : 120), color: '#00f0ff' };
+      const mana = this.currentGameMode === 'custom' ? ` · MP ${Math.floor(this.mana)}` : '';
+      this.touchDeck.updateHud(
+        formatScoreCompact(Math.floor(this.dScore)),
+        wobbleBanner.current?.title ?? `STAGE ${this.maze.currentLevel + 1} · ♥${this.lives} · x${this.killStreakTimer > 0 ? this.madnessStreak : 0}${mana}`,
+        bar
+      );
+    } else {
+      this.phoneCamera = null;
+      const focus = !isRun ? this.state : this.currentGameMode === 'custom' ? 'spellsCustom' : 'spellsArcade';
+      this.touchDeck.setView(fitView(w, h, menuFocus(focus, this.renderer.cw, this.renderer.ch)), false);
+    }
+    return following;
+  }
+
   private render() {
+    const zoomed = this.updateMobileView();
     // Chroma Awakening — mise à jour du tier à chaque frame
     const newTier = getChromaTier(progression.totalGhosts);
     if (newTier !== this.renderer.chromaTier) {
@@ -4753,12 +4797,15 @@ class Game {
       c.shadowBlur = 20;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(txt, this.renderer.cw / 2, (ROWS * T) / 2);
+      // On phones the middle of the arena can be off screen, so the countdown stays above the player.
+      if (zoomed) c.fillText(txt, overlayPlPos.x, overlayPlPos.y - 56);
+      else c.fillText(txt, this.renderer.cw / 2, (ROWS * T) / 2);
       c.shadowBlur = 0;
     }
     this.renderer.ctx.restore();
 
     // Fixed Boss HUD Health Bar (Screen space below top HUD)
+    if (zoomed) return; // The canvas HUD is off screen on phones.
     if (this.boss.active) {
       this.boss.drawHUD(this.renderer.ctx, this.renderer.cw);
     }

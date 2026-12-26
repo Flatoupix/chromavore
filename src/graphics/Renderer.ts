@@ -34,8 +34,9 @@ export class Renderer {
   public ctx: CanvasRenderingContext2D;
   public cw: number = CW;
   public ch: number = CH;
+  public isPhone = false;
   public chromaTier: ChromaTier = 0; // Chroma Awakening — mis à jour par main.ts chaque frame
-  public menuLinks: { id: string; label: string; x: number; y: number; w: number }[] = [];
+  public menuLinks: { id: string; label: string; x: number; y: number; w: number; h?: number }[] = [];
   public selectedSkillId: string = 'dash_reflex';
   public skillNodeBounds: Map<string, { x: number; y: number; w: number; h: number }> = new Map();
   public inspectorUpgradeBtnBounds: { x: number; y: number; w: number; h: number } | null = null;
@@ -906,7 +907,8 @@ export class Renderer {
     c.font = 'bold 11px monospace';
     c.fillStyle = isCustom ? '#ff55aa' : (this.chromaTier === 0 ? '#c0c0c0' : '#a9bdcc');
     c.textAlign = 'center';
-    c.fillText('SPACE TO PLAY', this.cw / 2, 412);
+    if (this.isPhone) this.drawPhonePlayButton(c, isCustom);
+    else c.fillText('SPACE TO PLAY', this.cw / 2, 412);
 
     // 8. Player Profile & Sync code
     c.font = 'bold 10.5px monospace';
@@ -959,6 +961,12 @@ export class Renderer {
     c.shadowColor = accentCol;
     c.shadowBlur = this.getChromaBlur(6);
 
+    if (this.isPhone) {
+      this.drawPhoneMenuLinks(c, availableLinks, accentCol);
+      c.restore();
+      return;
+    }
+
     const rowY = 534;
     const totalWidth = availableLinks.reduce((sum, l) => sum + c.measureText(l.label).width, 0) + (availableLinks.length - 1) * 16;
     let curX = this.cw / 2 - totalWidth / 2;
@@ -975,6 +983,46 @@ export class Renderer {
       }
     }
     c.restore();
+  }
+
+  /** Same place as the area main.ts already accepts for a tap on Play. */
+  private drawPhonePlayButton(c: CanvasRenderingContext2D, isCustom: boolean) {
+    const w = Math.min(360, this.cw - 48);
+    c.save();
+    c.fillStyle = isCustom ? '#ff007f' : '#00f0ff';
+    c.beginPath();
+    c.roundRect(this.cw / 2 - w / 2, 394, w, 48, 10);
+    c.fill();
+    c.fillStyle = isCustom ? '#ffffff' : '#090117';
+    c.font = 'bold 22px monospace';
+    c.textBaseline = 'middle';
+    c.fillText('▶ PLAY', this.cw / 2, 419);
+    c.restore();
+  }
+
+  /** Two rows of finger-sized buttons instead of one line of small links. */
+  private drawPhoneMenuLinks(c: CanvasRenderingContext2D, links: { id: string; label: string }[], color: string) {
+    const perRow = Math.ceil(links.length / 2), gap = 10, h = 40;
+    const w = (Math.min(540, this.cw - 24) - gap * (perRow - 1)) / perRow;
+    c.shadowBlur = 0;
+    c.font = 'bold 15px monospace';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.strokeStyle = color;
+    links.forEach((link, i) => {
+      const row = Math.floor(i / perRow);
+      const inRow = Math.min(perRow, links.length - row * perRow);
+      const x = this.cw / 2 + (i % perRow - (inRow - 1) / 2) * (w + gap);
+      const y = 524 + row * (h + gap);
+      c.fillStyle = 'rgba(9, 1, 23, 0.85)';
+      c.beginPath();
+      c.roundRect(x - w / 2, y - h / 2, w, h, 8);
+      c.fill();
+      c.stroke();
+      c.fillStyle = color;
+      c.fillText(link.label, x, y + 1, w - 10);
+      this.menuLinks.push({ id: link.id, label: link.label, x, y, w: w - 20, h });
+    });
   }
 
   public getInstructionButtons() {

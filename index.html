@@ -53,7 +53,7 @@ canvas{
   flex-direction: column;
   justify-content: space-between;
   box-sizing: border-box;
-  padding: env(safe-area-inset-top, 8px) env(safe-area-inset-right, 12px) env(safe-area-inset-bottom, 12px) env(safe-area-inset-left, 12px);
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) calc(env(safe-area-inset-right, 0px) + 12px) calc(env(safe-area-inset-bottom, 0px) + 14px) calc(env(safe-area-inset-left, 0px) + 12px);
 }
 #mobile-controls.active {
   display: flex;
@@ -126,8 +126,8 @@ canvas{
 
 /* Chrono Action Button */
 #chrono-btn {
-  width: 52px;
-  height: 52px;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(0, 51, 68, 0.85) 0%, rgba(6, 17, 30, 0.92) 100%);
   backdrop-filter: blur(6px);
@@ -155,8 +155,8 @@ canvas{
 /* Single Unified Dash Button */
 #dash-btn {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(74, 0, 56, 0.85) 0%, rgba(20, 2, 32, 0.92) 100%);
   backdrop-filter: blur(6px);
@@ -235,21 +235,27 @@ canvas{
 /* Mobile Landscape Overlay adjustments */
 @media (orientation: landscape) and (max-height: 520px) {
   #mobile-controls {
-    padding: env(safe-area-inset-top, 6px) env(safe-area-inset-right, 18px) env(safe-area-inset-bottom, 8px) env(safe-area-inset-left, 18px);
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) calc(env(safe-area-inset-right, 0px) + 10px) calc(env(safe-area-inset-bottom, 0px) + 10px) calc(env(safe-area-inset-left, 0px) + 10px);
   }
   .m-top-btn {
     font-size: 9px;
     padding: 4px 8px;
   }
-  #dash-btn {
-    width: 56px;
-    height: 56px;
-  }
-  #chrono-btn {
-    width: 46px;
-    height: 46px;
-  }
+  .mobile-bottom-actions { flex-direction: column-reverse; align-items: flex-end; justify-content: flex-start; gap: 10px; }
 }
+
+body.phone-run #chv-version-overlay{display:none}
+/* Phones: the canvas is larger than the screen and moved by TouchDeck.setView */
+canvas#c.phone-view{position:absolute;left:0;top:0;max-width:none;max-height:none;border-radius:0;box-shadow:none;transform-origin:0 0;will-change:transform}
+#phone-hud{display:none;position:fixed;z-index:24;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);width:min(52vw,300px);padding:5px 10px 7px;text-align:center;color:#fff;font-family:monospace;background:rgba(9,1,23,.82);border-radius:0 0 10px 10px;pointer-events:none}
+#phone-hud.active{display:block}
+.phone-score{font-size:18px;line-height:1;font-weight:bold;color:#ffe600}
+.phone-status{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phone-bar{height:4px;margin-top:2px;background:#ffffff22;border-radius:2px;overflow:hidden}
+.phone-bar i{display:block;height:100%;transform:scaleX(0);transform-origin:0 0}
+#touch-stick{position:fixed;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;border:2px solid #00f0ff66;background:#00f0ff14;opacity:0;pointer-events:none;z-index:23}
+#touch-stick.active{opacity:1}
+#touch-stick b{position:absolute;inset:20px;border-radius:50%;background:#00f0ffaa}
 
 /* Ensure mobile controls are strictly hidden on desktop */
 @media (min-width: 1025px), (hover: hover) and (pointer: fine) and (min-width: 768px) {
@@ -486,6 +492,8 @@ canvas{
       <button id="discovery-dismiss" type="button">Continue</button>
     </section>
   </div>
+  <div id="phone-hud" aria-hidden="true"><div class="phone-score"></div><div class="phone-status"></div><div class="phone-bar"><i></i></div></div>
+  <div id="touch-stick" aria-hidden="true"><b></b></div>
   <!-- Floating Mobile Controls (Option A) -->
   <div id="mobile-controls">
     <!-- Top Bar Controls -->

@@ -10,7 +10,7 @@
     "simulate:headless": "node scripts/run-headless-calibration.mjs",
     "test:firebase": "node scripts/verify-firebase.mjs",
     "test:rules": "npx --yes firebase-tools@latest emulators:exec --only database --project demo-chromavore \"node scripts/test-firebase-rules.mjs\"",
-    "test": "node scripts/test-personal-records.mjs && node scripts/test-discovery-contracts.mjs && node scripts/test-cloud-sync.mjs && node scripts/test-balance.mjs"
+    "test": "node scripts/test-personal-records.mjs && node scripts/test-discovery-contracts.mjs && node scripts/test-cloud-sync.mjs && node scripts/test-balance.mjs && node scripts/test-touch.mjs"
   },
   "devDependencies": {
     "typescript": "^5.4.5",
