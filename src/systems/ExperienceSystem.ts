@@ -95,7 +95,7 @@ class ExperienceSystem {
 
     // Apply 2x surge multiplier if leveled up consecutively in current life
     const surgeMultiplier = this.consecutiveLevelUpsInLife > 0 ? 2 : 1;
-    const finalAmount = Math.round(baseAmount * surgeMultiplier);
+    const finalAmount = Math.round(baseAmount * surgeMultiplier * (1 + this.getAetherHarvestBonus()));
 
     profileManager.profile.accountXp = (profileManager.profile.accountXp || 0) + finalAmount;
 
@@ -310,7 +310,7 @@ class ExperienceSystem {
   }
 
   public getAetherHarvestBonus(): number {
-    return this.getSkillRank('super_frequency') * 0.15; // up to +60% XP/Score bonus
+    return this.getSkillRank('super_frequency') * 0.15; // up to +60% XP (all sources) and dot score
   }
 
   public getSpellCooldownMultiplier(): number {

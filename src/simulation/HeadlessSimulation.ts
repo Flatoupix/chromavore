@@ -686,7 +686,7 @@ export function runHeadlessGame(options: HeadlessRunOptions): HeadlessRunMetrics
       }
       const chronoSlow = (skillRanks.chrono_tank ?? 0) > 0 && Math.hypot(ghost.x - player.x, ghost.y - player.y) < 3.0 ? 0.6 : 1.0;
       if (ghost.progress < 1) {
-        ghost.progress = Math.min(1, ghost.progress + fixedDt * ghost.speed * (ghost.frightened ? 0.55 : 1) * chronoSlow);
+        ghost.progress = Math.min(1, ghost.progress + fixedDt * ghost.speed * (1 + loopCount * 0.1) * (ghost.frightened ? 0.55 : 1) * chronoSlow);
         if (ghost.progress >= 1) {
           ghost.fromX = ghost.x;
           ghost.fromY = ghost.y;

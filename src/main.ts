@@ -19,7 +19,7 @@ import { settingsManager, PAUSE_BUTTONS } from './systems/SettingsManager';
 import { leaderboard } from './systems/Leaderboard';
 import { progression } from './systems/ProgressionSystem';
 import { experienceSystem, SKILL_NODES, type LevelUpEvent } from './systems/ExperienceSystem';
-import { profileManager } from './systems/ProfileManager';
+import { profileManager, LEGACY_SYNC_CODE } from './systems/ProfileManager';
 import { wobbleBanner } from './graphics/WobbleBanner';
 import { SingularityBoss } from './entities/SingularityBoss';
 import { formatScoreCompact } from './utils/format';
@@ -27,9 +27,6 @@ import { DiscoveryManager } from './ui/DiscoveryManager';
 import { getArcadeDiscovery, getBaseDiscovery, getCustomDiscovery, type BaseDiscoveryId } from './ui/DiscoveryCatalog';
 import { labManager } from './systems/LabManager';
 import { getKnownPseudo, snapshotPersonalRecord } from './systems/PersonalRecord';
-if (import.meta.env.DEV) {
-  import('./utils/adminReset');
-}
 class Game {
   private canvas: HTMLCanvasElement;
   private renderer: Renderer;
@@ -135,6 +132,11 @@ class Game {
   // Bullet Time (Chrono-Shift) specific
   public chronoEnergy: number = CHRONO_MAX;
   public isChronoActive: boolean = false;
+  /** Single source of truth: every recharge must respect the Chrono Tank capacity. */
+  public get maxChronoEnergy(): number {
+    const base = progression.getSkillLevel('chrono') === 2 ? 150 : CHRONO_MAX;
+    return base * experienceSystem.getChronoTankMultiplier();
+  }
 
   // Mana Economy for Chromamancer (RPG mode)
   public mana: number = 50;
@@ -181,6 +183,9 @@ class Game {
       input.clearAllInputs();
       input.cancelChronoInput();
     };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') profileManager.flushRemote();
+    });
     badges.syncWithProfile();
     this.configureArena();
     const vOverlay = document.getElementById('chv-version-overlay');
@@ -321,6 +326,12 @@ class Game {
       restoreStatus.style.display = 'block';
       restoreStatus.style.color = '#ffd700';
       restoreStatus.textContent = 'Connecting to cloud profile...';
+
+      if (LEGACY_SYNC_CODE.test(c)) {
+        restoreStatus.style.color = '#ff0055';
+        restoreStatus.textContent = 'Old Sync ID. Open the game on your original device to get its new one.';
+        return;
+      }
 
       const ok = await profileManager.restoreProfile(p, c);
       if (ok) {
@@ -819,6 +830,7 @@ class Game {
       profileManager.profile.customBestKills = Math.max(profileManager.profile.customBestKills || 0, this.madnessKills);
     }
     profileManager.saveProfile();
+    profileManager.flushRemote();
 
     // Leaderboard eligibility remains kill-based, independent of the nickname prompt.
     const qualifies = this.pendingKills > 0;
@@ -3252,8 +3264,7 @@ class Game {
           particles.addPop(pp.x, pp.y - 20, 'CLOSE !', '#ffff00', 14);
           particles.emit(pp.x, pp.y, 4, '#ffff00', { speed: 60, size: 2, life: 0.3 });
           sounds.play('near');
-          const maxChrono = progression.getSkillLevel('chrono') === 2 ? 150 : CHRONO_MAX;
-          this.chronoEnergy = Math.min(maxChrono, this.chronoEnergy + CHRONO_NM_RECHARGE);
+          this.chronoEnergy = Math.min(this.maxChronoEnergy, this.chronoEnergy + CHRONO_NM_RECHARGE);
           const lvlUp = experienceSystem.addXp(25, 'near_miss');
           if (lvlUp) {
             this.onPlayerLevelUp(lvlUp, pp.x, pp.y);
@@ -3329,15 +3340,14 @@ class Game {
           }
         }
 
-        const maxChrono = progression.getSkillLevel('chrono') === 2 ? 150 : CHRONO_MAX;
-        this.chronoEnergy = Math.min(maxChrono, this.chronoEnergy + 6.0);
+        this.chronoEnergy = Math.min(this.maxChronoEnergy, this.chronoEnergy + 6.0);
 
         if (this.currentGameMode === 'custom') {
           this.mana = Math.min(this.MAX_MANA, this.mana + 20.0);
           input.currentMana = this.mana;
         }
 
-        const lvlUpPellet = experienceSystem.addXp(Math.round(35 * (1 + aetherBonus)), 'pellet');
+        const lvlUpPellet = experienceSystem.addXp(35, 'pellet');
         if (lvlUpPellet) {
           this.onPlayerLevelUp(lvlUpPellet, px, py);
         }
@@ -3347,8 +3357,7 @@ class Game {
           this.triggerComboStep(tier, px, py);
         }
       } else {
-        const maxChrono = progression.getSkillLevel('chrono') === 2 ? 150 : CHRONO_MAX;
-        this.chronoEnergy = Math.min(maxChrono, this.chronoEnergy + CHRONO_DOT_RECHARGE);
+        this.chronoEnergy = Math.min(this.maxChronoEnergy, this.chronoEnergy + CHRONO_DOT_RECHARGE);
         if (this.currentGameMode === 'custom') {
           this.mana = Math.min(this.MAX_MANA, this.mana + 1.2);
           input.currentMana = this.mana;
@@ -3373,7 +3382,7 @@ class Game {
         const pts = Math.round(10 * this.combo.m * (1 + aetherBonus));
         this.score += pts;
 
-        const dotXpGain = Math.round((3 + (this.combo.m >= 4 ? Math.min(10, Math.floor(this.combo.m / 2)) : 0)) * (1 + aetherBonus));
+        const dotXpGain = 3 + (this.combo.m >= 4 ? Math.min(10, Math.floor(this.combo.m / 2)) : 0);
         const lvlUpDot = experienceSystem.addXp(dotXpGain, 'dot');
         if (lvlUpDot) {
           this.onPlayerLevelUp(lvlUpDot, px, py);
@@ -3897,7 +3906,6 @@ class Game {
         // Bullet Time (Chrono-Shift), unlocked at 180 frags or Chrono Tank skill
         const chronoLevel = progression.getSkillLevel('chrono');
         const isChronoUnlocked = chronoLevel >= 1 || experienceSystem.getSkillRank('chrono_tank') >= 1;
-        const maxChronoEnergy = (chronoLevel === 2 ? 150 : CHRONO_MAX) * experienceSystem.getChronoTankMultiplier();
         const baseChronoPassive = chronoLevel === 2 ? CHRONO_PASSIVE_RECHARGE * 1.5 : CHRONO_PASSIVE_RECHARGE;
         const chronoPassive = experienceSystem.getSkillRank('chrono_tank') >= 4 ? baseChronoPassive * 0.85 : baseChronoPassive;
 
@@ -3912,7 +3920,7 @@ class Game {
             }
           } else {
             this.isChronoActive = false;
-            this.chronoEnergy = Math.min(maxChronoEnergy, this.chronoEnergy + chronoPassive * dt);
+            this.chronoEnergy = Math.min(this.maxChronoEnergy, this.chronoEnergy + chronoPassive * dt);
           }
         } else {
           this.isChronoActive = false;
@@ -4010,6 +4018,7 @@ class Game {
           input.heldDirections,
           chronoScale
         );
+        this.enemyManager.speedMultiplier = this.loopSpeedMultiplier;
         this.enemyManager.update(dt * timeScale, this.maze, this.player.getPos(), powerups.fx.timewarp);
 
         // Force Field, Magnetic Core & Singularity suction (Dots & Ghosts), scaled in 16:9

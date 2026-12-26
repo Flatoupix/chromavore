@@ -233,7 +233,7 @@ export class EnemyManager {
         continue; // Skip moving when cryo-frozen
       }
 
-      let spd = e.speed;
+      let spd = e.speed * this.speedMultiplier;
       if (e.st === 'flee') spd *= 0.55;
       if (e.st === 'return') {
         spd *= 2.5;
